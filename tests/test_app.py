@@ -45,6 +45,55 @@ class KasirTestCase(unittest.TestCase):
         self.assertEqual(resp.status_code, 302, resp.get_data(as_text=True))
         return resp
 
+    def add_product(self, sku, name="Produk Tes", price=10000, stock=100):
+        token = self._csrf()
+        return self.client.post(
+            "/produk/tambah",
+            data={"sku": sku, "name": name, "price": price, "stock": stock,
+                  "csrf_token": token},
+            follow_redirects=False,
+        )
+
+    def login_as(self, email, password):
+        token = self._csrf()
+        resp = self.client.post(
+            "/login",
+            data={"email": email, "password": password,
+                  "csrf_token": token},
+            follow_redirects=False,
+        )
+        self.assertEqual(resp.status_code, 302, resp.get_data(as_text=True))
+        return resp
+
+    def make_user(self, email, name="Lain"):
+        with self.app.app_context():
+            u = appmod.User(email=email, name=name)
+            u.set_password("Lain12345!")
+            appmod.db.session.add(u)
+            appmod.db.session.commit()
+            return u.id
+
+    def demo_product_count(self):
+        with self.app.app_context():
+            demo = appmod.User.query.filter_by(
+                email="demo@kasir.local").first()
+            return appmod.Product.query.filter_by(
+                user_id=demo.id).count()
+
+    def demo_sale_count(self):
+        with self.app.app_context():
+            demo = appmod.User.query.filter_by(
+                email="demo@kasir.local").first()
+            return appmod.Sale.query.filter_by(user_id=demo.id).count()
+
+    def one_sale(self, product_id=7, qty=1, cash=10000):
+        self.add_to_cart(product_id, qty)
+        resp = self.checkout("tunai", cash)
+        self.assertEqual(resp.status_code, 302,
+                         resp.get_data(as_text=True))
+        self.assertIn("/struk/", resp.headers["Location"])
+        return resp
+
     def add_to_cart(self, product_id, qty=1):
         token = self._csrf()
         return self.client.post(
@@ -280,6 +329,118 @@ class KasirTestCase(unittest.TestCase):
         )
         resp = self.client.get("/kasir")
         self.assertNotIn("Oli Mesin 10W-40", resp.get_data(as_text=True))
+
+
+    # -- reset-demo + batas data demo ------------------------------------
+    def test_reset_demo_menghapus_data_demo_dan_kembalikan_10_produk(self):
+        self.login_demo()
+        # data demo: 1 produk tambahan + 1 transaksi
+        self.add_product("TAM-001", "Produk Tambahan")
+        self.one_sale()
+        self.assertEqual(self.demo_product_count(), 11)
+        self.assertEqual(self.demo_sale_count(), 1)
+        # data user lain: 1 produk, harus tetap ada setelah reset
+        other_id = self.make_user("lain@kasir.local")
+        with self.app.app_context():
+            appmod.db.session.add(appmod.Product(
+                user_id=other_id, sku="LAI-001", name="Produk Lain",
+                price=5000, stock=5))
+            appmod.db.session.commit()
+        runner = self.app.test_cli_runner()
+        result = runner.invoke(args=["reset-demo"])
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertEqual(self.demo_product_count(), 10)
+        self.assertEqual(self.demo_sale_count(), 0)
+        with self.app.app_context():
+            self.assertEqual(appmod.SaleItem.query.count(), 0)
+            self.assertIsNotNone(appmod.User.query.filter_by(
+                email="lain@kasir.local").first())
+            self.assertEqual(
+                appmod.Product.query.filter_by(
+                    user_id=other_id).count(), 1)
+            names = sorted(p.name for p in appmod.Product.query.filter_by(
+                user_id=appmod.User.query.filter_by(
+                    email="demo@kasir.local").first().id).all())
+            self.assertEqual(names, sorted(n for _, n, _, _ in
+                                           appmod.SEED_PRODUCTS))
+        # idempotent: dijalankan lagi, tetap 10 produk contoh
+        result = runner.invoke(args=["reset-demo"])
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertEqual(self.demo_product_count(), 10)
+        self.assertEqual(self.demo_sale_count(), 0)
+
+    def test_demo_maksimal_20_produk(self):
+        self.login_demo()
+        for i in range(10):  # 10 contoh + 10 baru = 20
+            resp = self.add_product(f"BAR-{i:03d}", f"Barang {i}")
+            self.assertEqual(resp.status_code, 302)
+        self.assertEqual(self.demo_product_count(), 20)
+        resp = self.client.post(
+            "/produk/tambah",
+            data={"sku": "BAR-999", "name": "Barang 21", "price": 1000,
+                  "stock": 1, "csrf_token": self._csrf()},
+            follow_redirects=True,
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("Akun demo maksimal 20 produk",
+                      resp.get_data(as_text=True))
+        self.assertEqual(self.demo_product_count(), 20)
+
+    def test_demo_maksimal_50_sale(self):
+        self.login_demo()
+        for _ in range(50):
+            self.one_sale(product_id=7, qty=1, cash=10000)
+        self.assertEqual(self.demo_sale_count(), 50)
+        self.add_to_cart(7, 1)
+        resp = self.checkout("tunai", 10000)
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn("/kasir", resp.headers["Location"])
+        resp = self.client.get("/kasir")
+        self.assertIn("Akun demo maksimal 50 transaksi",
+                      resp.get_data(as_text=True))
+        self.assertEqual(self.demo_sale_count(), 50)
+
+    def test_user_non_demo_boleh_lewati_batas(self):
+        other_id = self.make_user("lain@kasir.local")
+        with self.app.app_context():
+            demo = appmod.User.query.filter_by(
+                email="demo@kasir.local").first()
+            for i in range(20):
+                appmod.db.session.add(appmod.Product(
+                    user_id=other_id, sku=f"LAI-{i:03d}",
+                    name=f"Produk Lain {i}", price=1000, stock=100))
+            prod = appmod.Product.query.filter_by(
+                user_id=demo.id).first()
+            for _ in range(50):
+                sale = appmod.Sale(user_id=other_id, total=3500,
+                                   method="tunai", cash_received=10000,
+                                   change=6500, status="lunas")
+                appmod.db.session.add(sale)
+                appmod.db.session.flush()
+                appmod.db.session.add(appmod.SaleItem(
+                    sale_id=sale.id, product_id=prod.id, name=prod.name,
+                    price=prod.price, qty=1, subtotal=prod.price))
+            appmod.db.session.commit()
+        self.login_as("lain@kasir.local", "Lain12345!")
+        # produk ke-21 user non-demo tetap boleh
+        resp = self.add_product("LAI-999", "Produk Lain 21")
+        self.assertEqual(resp.status_code, 302)
+        with self.app.app_context():
+            self.assertEqual(appmod.Product.query.filter_by(
+                user_id=other_id).count(), 21)
+        # checkout ke-51 user non-demo tetap boleh (produk demo dipakai
+        # sebagai isi keranjang tidak relevan; pakai produk sendiri)
+        with self.app.app_context():
+            own = appmod.Product.query.filter_by(
+                user_id=other_id, sku="LAI-000").first()
+            own_id, own_stock = own.id, own.stock
+        self.add_to_cart(own_id, 1)
+        resp = self.checkout("tunai", 10000)
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn("/struk/", resp.headers["Location"])
+        with self.app.app_context():
+            self.assertEqual(appmod.Sale.query.filter_by(
+                user_id=other_id).count(), 51)
 
 
 if __name__ == "__main__":

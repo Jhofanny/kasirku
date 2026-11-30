@@ -24,6 +24,10 @@ db = SQLAlchemy()
 
 DEMO_EMAIL = "demo@kasir.local"
 DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD", "Demo12345!")
+DEMO_MAX_PRODUCTS = 20
+DEMO_MAX_SALES = 50
+DEMO_LIMIT_MSG = ("Akun demo maksimal {batas} {apa}. Data demo direset "
+                  "otomatis setiap hari jam 03:00 WIB.")
 LOGIN_LIMIT = 5            # percobaan gagal
 LOGIN_WINDOW = 15 * 60     # detik
 _login_attempts = {}       # (ip, email) -> [timestamp, ...]
@@ -230,6 +234,12 @@ def create_app(config=None):
         if not items:
             flash("Keranjang masih kosong", "error")
             return redirect(url_for("kasir"))
+        if (user.email == DEMO_EMAIL
+                and Sale.query.filter_by(user_id=user.id).count()
+                >= DEMO_MAX_SALES):
+            flash(DEMO_LIMIT_MSG.format(batas=DEMO_MAX_SALES,
+                                        apa="transaksi"), "error")
+            return redirect(url_for("kasir"))
         method = request.form.get("method", "tunai")
         if method not in ("tunai", "qris"):
             flash("Metode bayar tidak dikenal", "error")
@@ -379,12 +389,37 @@ def create_app(config=None):
         if Product.query.filter_by(user_id=user.id, sku=sku).first():
             flash("SKU sudah dipakai", "error")
             return redirect(url_for("produk"))
+        if (user.email == DEMO_EMAIL
+                and Product.query.filter_by(user_id=user.id).count()
+                >= DEMO_MAX_PRODUCTS):
+            flash(DEMO_LIMIT_MSG.format(batas=DEMO_MAX_PRODUCTS,
+                                        apa="produk"), "error")
+            return redirect(url_for("produk"))
         db.session.add(Product(user_id=user.id, sku=sku, name=name,
                                price=price, stock=stock))
         db.session.commit()
         return redirect(url_for("produk"))
 
     # -- CLI -----------------------------------------------------------
+    @app.cli.command("reset-demo")
+    def reset_demo_command():
+        # Hapus SEMUA data milik demo saja, lalu isi ulang produk contoh.
+        # Aman dijalankan berulang: jalankan kedua kali hasilnya sama.
+        with app.app_context():
+            demo = User.query.filter_by(email=DEMO_EMAIL).first()
+            if demo:
+                sale_ids = [s.id for s in Sale.query.filter_by(
+                    user_id=demo.id).all()]
+                if sale_ids:
+                    SaleItem.query.filter(
+                        SaleItem.sale_id.in_(sale_ids)).delete(
+                            synchronize_session=False)
+                Sale.query.filter_by(user_id=demo.id).delete()
+                Product.query.filter_by(user_id=demo.id).delete()
+                db.session.commit()
+            seed_demo()
+        print("Akun demo direset: produk contoh kembali 10.")
+
     @app.cli.command("init-db")
     def init_db_command():
         import click
