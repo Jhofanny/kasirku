@@ -1,62 +1,68 @@
-# KasirKu — Web Kasir / POS
+# KasirKu
 
-Web kasir sederhana untuk toko kecil, dibuat dengan Flask + SQLite.
-Pola dan standar keamanan mengikuti StockFlow (login + hash password,
-CSRF, query per owner, stok tidak bisa negatif, SECRET_KEY dari env,
-security headers + CSP, login rate limit).
+Web kasir (POS) untuk toko kecil — pilih produk, bayar, struk keluar, stok berkurang sendiri.
 
-## Alur
+[![Live Demo](https://img.shields.io/badge/demo-kasir.meyzel.my.id-0069d9)](https://kasir.meyzel.my.id/)
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-3.1-000000?logo=flask&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-15%2F15-brightgreen)
 
-Login kasir → pilih produk (cari nama / SKU) → keranjang (jumlah, total
-otomatis) → bayar tunai (kembalian otomatis) atau QRIS simulasi → struk
-(cetak) → stok berkurang otomatis → laporan harian (total
-penjualan, produk terlaris, per kasir).
+**Live:** https://kasir.meyzel.my.id/
 
-> **QRIS di sini SIMULASI untuk portofolio.** Kode QR yang tampil hanya
-> contoh (bukan kode pembayaran asli), dan kasir menandai "sudah dibayar"
-> secara manual. Tidak ada payment gateway yang disambungkan. QRIS asli
-> butuh pendaftaran merchant di payment gateway (mis. Midtrans, Xendit).
+## Fitur
 
-## Menjalankan lokal
+- Login kasir + tombol demo sekali klik
+- Cari produk (nama / SKU), keranjang, total otomatis
+- Bayar tunai (kembalian otomatis) atau QRIS simulasi
+- Struk siap cetak
+- Stok berkurang otomatis, tidak bisa negatif
+- Laporan harian: total penjualan dan produk terlaris
+- Kelola produk (tambah produk, lihat stok)
+
+## Cara menjalankan
 
 ```bash
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 
-export SECRET_KEY="isi-dengan-string-acak-panjang"
-flask --app app init-db   # jawab "y" untuk seed akun demo + produk contoh
-flask --app app run       # buka http://127.0.0.1:5000
+cp .env.example .env   # isi SECRET_KEY dengan string acak yang panjang
+flask --app "app:create_app" init-db   # jawab "y" untuk seed akun demo + 10 produk contoh
+python app.py          # http://127.0.0.1:5000
 ```
 
-Akun demo (data terisolasi, untuk portofolio): email `demo@kasir.local`.
-Password demo default `Demo12345!` — bisa diubah lewat env
-`DEMO_PASSWORD` saat seed. Password demo **tidak** ditampilkan di halaman
-login; gunakan tombol "Isi akun demo otomatis".
+Akun demo: `demo@kasir.local` — masuk lewat tombol **Isi akun demo otomatis** di halaman login. Password demo tidak ditulis di aplikasi; atur lewat env `DEMO_PASSWORD` saat seed.
 
-Mode debug hanya aktif bila `FLASK_DEBUG=1`.
+> QRIS di sini **simulasi** untuk portofolio: kode QR yang tampil hanya contoh, dan kasir menandai "sudah dibayar" secara manual. QRIS asli butuh pendaftaran merchant di payment gateway (mis. Midtrans, Xendit).
 
 ## Tes
 
 ```bash
-python -m unittest discover -s tests -v
+python -m unittest discover -s tests -v   # 15 tes
 ```
 
-Tes mencakup: login berhasil/gagal, kasir butuh login, tambah ke
-keranjang, checkout tunai + kembalian, uang kurang ditolak, checkout tidak
-bisa membuat stok negatif, alur QRIS simulasi, laporan harian, CSRF
-ditolak tanpa token, dan isolasi data antar user.
+## Teknologi
 
-## Catatan keamanan
+Python 3.11+ · Flask 3.1 · Flask-SQLAlchemy · SQLite · Gunicorn · HTML / CSS / JS
 
-- `SECRET_KEY` dari env; tanpa env, dibuat acak per proses (tidak ada
-  fallback yang diketahui publik).
-- Login dibatasi 5 percobaan gagal per 15 menit per IP+email (IP asli
-  pengunjung dibaca lewat ProxyFix di balik Nginx).
-- Stok QRIS baru dikurangi saat kasir menandai "sudah dibayar", bukan
-  saat checkout, supaya penjualan QRIS yang batal tidak mengunci stok.
-- CSP: `default-src 'self'`, tanpa inline script/style dari template
-  (satu-satunya inline style ada di `static/js/main.js` via properti DOM,
-  bukan atribut `style=` di HTML).
-- Stok dikurangi dengan conditional UPDATE (`stock >= qty`) di dalam satu
-  transaksi, jadi tidak bisa negatif walau dua kasir checkout bersamaan.
+## Keamanan
+
+- `SECRET_KEY` dari env; tanpa env, dibuat acak per proses (tanpa fallback yang bisa ditebak)
+- CSRF di semua form, password di-hash, semua query difilter per owner
+- Login dibatasi 5 percobaan gagal / 15 menit per IP (ProxyFix di balik Nginx)
+- Stok QRIS baru dikurangi saat pembayaran dikonfirmasi
+- Stok dikurangi dengan conditional UPDATE (`stock >= qty`) dalam satu transaksi
+- CSP `default-src 'self'`, tanpa inline script/style
+
+## Struktur
+
+```text
+kasirku/
+├── app.py            # app factory, route, model, keamanan
+├── templates/        # login, kasir, struk, laporan, produk
+├── static/           # css, js
+├── tests/            # 15 unittest
+├── requirements.txt
+└── .env.example
+```
