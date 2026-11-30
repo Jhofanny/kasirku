@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Masuk | KasirKu{% endblock %}
+{% block content %}
+<div class="auth">
+  <h1>Masuk KasirKu</h1>
+  <p class="muted">Kasir toko — login untuk mulai berjualan.</p>
+  <form method="post" action="{{ url_for('login') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Email
+      <input type="email" name="email" required autofocus>
+    </label>
+    <label>Password
+      <input type="password" name="password" required>
+    </label>
+    <button type="submit" class="btn primary full">Masuk</button>
+  </form>
+  <form method="post" action="{{ url_for('login_demo') }}" class="demo-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="btn full">Isi akun demo otomatis</button>
+  </form>
+  <p class="muted small">Akun demo hanya untuk melihat contoh — datanya terpisah dari akun lain.</p>
+</div>
+{% endblock %}

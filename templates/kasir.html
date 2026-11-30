@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Kasir | KasirKu{% endblock %}
+{% block content %}
+<h1>Kasir</h1>
+<div class="pos">
+  <section class="panel products">
+    <form method="get" action="{{ url_for('kasir') }}" class="search">
+      <input type="search" name="q" value="{{ q }}" placeholder="Cari nama atau SKU produk...">
+      <button type="submit" class="btn">Cari</button>
+    </form>
+    {% if products %}
+    <div class="product-grid">
+      {% for p in products %}
+      <article class="product-card">
+        <div>
+          <strong class="product-name">{{ p.name }}</strong>
+          <span class="product-sku">{{ p.sku }}</span>
+          <span class="product-price">Rp {{ p.price | rupiah }}</span>
+        </div>
+        <div class="product-meta">
+          {% if p.stock == 0 %}<span class="stock-chip out">Habis</span>
+          {% elif p.stock <= 10 %}<span class="stock-chip low">Stok {{ p.stock }} — menipis</span>
+          {% else %}<span class="stock-chip">Stok {{ p.stock }}</span>{% endif %}
+        </div>
+        <form method="post" action="{{ url_for('cart_add') }}" class="add-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="product_id" value="{{ p.id }}">
+          <input type="number" name="qty" value="1" min="1" max="{{ p.stock }}" class="qty" aria-label="Jumlah {{ p.name }}">
+          <button type="submit" class="btn" {% if p.stock == 0 %}disabled{% endif %}>Tambah</button>
+        </form>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="muted">Tidak ada produk yang cocok. Tambah produk di menu Produk.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel cart cart-panel">
+    <h2>Keranjang</h2>
+    {% if items %}
+    <table>
+      <tbody>
+        {% for it in items %}
+        <tr>
+          <td><strong>{{ it.product.name }}</strong><br><span class="muted small">{{ it.qty }} x Rp {{ it.product.price | rupiah }}</span></td>
+          <td class="num">Rp {{ it.subtotal | rupiah }}</td>
+          <td>
+            <form method="post" action="{{ url_for('cart_remove') }}" class="inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="product_id" value="{{ it.product.id }}">
+              <button type="submit" class="btn small danger">Hapus</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="total"><span class="total-label">Total bayar</span> <strong>Rp {{ total | rupiah }}</strong></p>
+    <form method="post" action="{{ url_for('checkout') }}" class="checkout">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>Metode bayar
+        <select name="method" id="method">
+          <option value="tunai">Tunai</option>
+          <option value="qris">QRIS (simulasi)</option>
+        </select>
+      </label>
+      <label id="cash-field">Uang diterima (Rp)
+        <input type="number" name="cash_received" min="0" step="500" placeholder="Contoh: 100000">
+      </label>
+      <button type="submit" class="btn pay full">Bayar</button>
+    </form>
+    <form method="post" action="{{ url_for('cart_clear') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn ghost-light full">Kosongkan keranjang</button>
+    </form>
+    {% else %}
+    <p class="cart-empty"><strong>Keranjang masih kosong</strong><span>Pilih produk di sebelah kiri untuk mulai transaksi.</span></p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

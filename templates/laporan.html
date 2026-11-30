@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Laporan Harian | KasirKu{% endblock %}
+{% block content %}
+<h1>Laporan Harian</h1>
+<p class="muted page-sub">{{ today.strftime('%d %B %Y') }}</p>
+<div class="kpi">
+  <div class="kpi-card highlight"><span class="kpi-label">Total penjualan hari ini</span><strong>Rp {{ total | rupiah }}</strong></div>
+  <div class="kpi-card"><span class="kpi-label">Jumlah transaksi</span><strong>{{ sales | length }}</strong></div>
+</div>
+<h2>Produk terlaris</h2>
+{% if top %}
+<table>
+  <thead><tr><th>Produk</th><th class="num">Terjual</th></tr></thead>
+  <tbody>
+    {% for name, qty in top %}
+    <tr><td>{{ name }}</td><td class="num">{{ qty }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">Belum ada penjualan hari ini.</p>
+{% endif %}
+<h2>Per kasir</h2>
+{% if per_kasir %}
+<table>
+  <thead><tr><th>Kasir</th><th class="num">Total</th></tr></thead>
+  <tbody>
+    {% for name, amount in per_kasir.items() %}
+    <tr><td>{{ name }}</td><td class="num">Rp {{ amount | rupiah }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">Belum ada penjualan hari ini.</p>
+{% endif %}
+<h2>Transaksi hari ini</h2>
+{% if sales %}
+<table>
+  <thead><tr><th>Jam</th><th>Metode</th><th>Status</th><th class="num">Total</th></tr></thead>
+  <tbody>
+    {% for s in sales %}
+    <tr>
+      <td><a href="{{ url_for('struk', sale_id=s.id) }}">{{ s.created_at.strftime('%H:%M') }}</a></td>
+      <td>{{ 'Tunai' if s.method == 'tunai' else 'QRIS (simulasi)' }}</td>
+      <td><span class="status-pill {{ 'ok' if s.status == 'lunas' else 'wait' }}">{{ s.status == 'lunas' and 'Lunas' or 'Menunggu' }}</span></td>
+      <td class="num">Rp {{ s.total | rupiah }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">Belum ada transaksi hari ini.</p>
+{% endif %}
+{% endblock %}

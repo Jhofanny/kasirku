@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Produk | KasirKu{% endblock %}
+{% block content %}
+<h1>Produk</h1>
+<table>
+  <thead><tr><th>SKU</th><th>Produk</th><th class="num">Harga</th><th class="num">Stok</th></tr></thead>
+  <tbody>
+    {% for p in products %}
+    <tr>
+      <td>{{ p.sku }}</td>
+      <td>{{ p.name }}</td>
+      <td class="num">Rp {{ p.price | rupiah }}</td>
+      <td class="num">{% if p.stock == 0 %}<span class="stock-chip out">Habis</span>
+      {% elif p.stock <= 10 %}<span class="stock-chip low">Stok {{ p.stock }} — menipis</span>
+      {% else %}<span class="stock-chip">Stok {{ p.stock }}</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<h2>Tambah produk</h2>
+<form method="post" action="{{ url_for('produk_tambah') }}" class="form-grid">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label>Nama produk <input type="text" name="name" required></label>
+  <label>SKU <input type="text" name="sku" required placeholder="Contoh: OLI-011"></label>
+  <label>Harga (Rp) <input type="number" name="price" min="0" required></label>
+  <label>Stok <input type="number" name="stock" min="0" required></label>
+  <button type="submit" class="btn primary">Tambah produk</button>
+</form>
+{% endblock %}

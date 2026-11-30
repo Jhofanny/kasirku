@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Struk #{{ sale.id }} | KasirKu{% endblock %}
+{% block content %}
+<div class="receipt">
+  <h1>KasirKu</h1>
+  <p class="muted">Struk #{{ sale.id }} — {{ sale.created_at.strftime('%d/%m/%Y %H:%M') }}</p>
+  <table>
+    <tbody>
+      {% for it in sale.items %}
+      <tr>
+        <td>{{ it.name }}<br><span class="muted small">{{ it.qty }} x Rp {{ it.price | rupiah }}</span></td>
+        <td class="num">Rp {{ it.subtotal | rupiah }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="total">Total <strong>Rp {{ sale.total | rupiah }}</strong></p>
+  <p>Metode: {{ 'Tunai' if sale.method == 'tunai' else 'QRIS (simulasi)' }}</p>
+  {% if sale.method == 'tunai' %}
+  <p>Uang diterima: Rp {{ sale.cash_received | rupiah }}</p>
+  <p>Kembalian: <strong>Rp {{ sale.change | rupiah }}</strong></p>
+  {% endif %}
+  <p>Status: <span class="status-pill {{ 'ok' if sale.status == 'lunas' else 'wait' }}">{{ sale.status == 'lunas' and 'Lunas' or 'Menunggu pembayaran' }}</span></p>
+
+  {% if sale.method == 'qris' %}
+  <div class="qris">
+    <p><strong>QRIS — SIMULASI</strong></p>
+    <p class="muted small">Kode QR di bawah ini hanya contoh untuk portofolio, bukan kode pembayaran asli. Pelanggan tidak bisa membayar lewat kode ini.</p>
+    <div class="qr" aria-label="Kode QR simulasi">
+      {% for row in qr %}
+      <div class="qr-row">{% for cell in row %}<span class="{{ 'on' if cell else 'off' }}"></span>{% endfor %}</div>
+      {% endfor %}
+    </div>
+    <p class="muted small">Nominal: Rp {{ sale.total | rupiah }}</p>
+    {% if sale.status == 'menunggu' %}
+    <form method="post" action="{{ url_for('qris_paid', sale_id=sale.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn primary full">Pelanggan sudah bayar</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <p class="receipt-thanks">Terima kasih sudah berbelanja di KasirKu.</p>
+
+  <div class="receipt-actions">
+    <button type="button" class="btn primary" id="print-btn">Cetak struk</button>
+    <a href="{{ url_for('kasir') }}" class="btn">Transaksi baru</a>
+  </div>
+</div>
+{% endblock %}
