@@ -6,7 +6,7 @@ Web kasir (POS) untuk toko kecil — pilih produk, bayar, struk keluar, stok ber
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-3.1-000000?logo=flask&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-15%2F15-brightgreen)
+![Tests](https://img.shields.io/badge/tests-19%2F19-brightgreen)
 
 **Live:** https://kasir.meyzel.my.id/
 
@@ -39,7 +39,7 @@ Akun demo: `demo@kasir.local` — masuk lewat tombol **Isi akun demo otomatis** 
 ## Tes
 
 ```bash
-python -m unittest discover -s tests -v   # 15 tes
+python -m unittest discover -s tests -v   # 19 tes
 ```
 
 ## Teknologi
@@ -62,7 +62,7 @@ kasirku/
 ├── app.py            # app factory, route, model, keamanan
 ├── templates/        # login, kasir, struk, laporan, produk
 ├── static/           # css, js
-├── tests/            # 15 unittest
+├── tests/            # 19 unittest
 ├── requirements.txt
 └── .env.example
 ```
