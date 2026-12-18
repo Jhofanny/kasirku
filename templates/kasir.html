@@ -42,7 +42,7 @@
     <table>
       <tbody>
         {% for it in items %}
-        <tr>
+        <tr data-cart-product="{{ it.product.id }}">
           <td><strong>{{ it.product.name }}</strong><br><span class="muted small">{{ it.qty }} x Rp {{ it.product.price | rupiah }}</span></td>
           <td class="num">Rp {{ it.subtotal | rupiah }}</td>
           <td>
@@ -56,7 +56,7 @@
         {% endfor %}
       </tbody>
     </table>
-    <p class="total"><span class="total-label">Total bayar</span> <strong>Rp {{ total | rupiah }}</strong></p>
+    <p class="total"><span class="total-label">Total bayar</span> <strong class="total-value">Rp {{ total | rupiah }}</strong></p>
     <form method="post" action="{{ url_for('checkout') }}" class="checkout">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <label>Metode bayar
