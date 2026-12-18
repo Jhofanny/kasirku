@@ -4,12 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}KasirKu{% endblock %}</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261218a">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261218b">
 </head>
 <body>
 <header class="topbar">
   <div class="wrap topbar-inner">
-    <a class="brand" href="{{ url_for('kasir') }}">KasirKu</a>
+    <div class="brand-wrap">
+      <a class="brand" href="{{ url_for('kasir') }}">KasirKu</a>
+      {% if session.get('user_id') %}<span class="ready-badge"><span class="ready-dot"></span>Siap</span>{% endif %}
+    </div>
     {% if session.get('user_id') %}
     <nav>
       <a href="{{ url_for('kasir') }}">Kasir</a>
@@ -28,6 +31,6 @@
   {% endwith %}
   {% block content %}{% endblock %}
 </main>
-<script src="{{ url_for('static', filename='js/main.js') }}?v=20261218a"></script>
+<script src="{{ url_for('static', filename='js/main.js') }}?v=20261218b"></script>
 </body>
 </html>

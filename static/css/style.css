@@ -376,3 +376,113 @@ tr.just-added td { animation: just-added 1.4s ease-out backwards; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* ===== Ambient desktop idle (2026-12-18) — kasir terasa hidup, transaksi tetap diam =====
+   Hanya logo, badge "Siap", dan garis atas yang bergerak pelan saat idle.
+   Tombol, total, dan keranjang TIDAK diberi animasi berulang sama sekali. */
+@keyframes kk-accent-drift {
+  from { background-position: 0% 50%; }
+  to { background-position: 220% 50%; }
+}
+@keyframes kk-shine {
+  0% { transform: translateX(-180%) skewX(-20deg); opacity: 0; }
+  10% { opacity: 1; }
+  34% { transform: translateX(320%) skewX(-20deg); opacity: 1; }
+  42%, 100% { transform: translateX(320%) skewX(-20deg); opacity: 0; }
+}
+@keyframes kk-logo-pulse {
+  from { transform: rotate(0deg) scale(1); box-shadow: 0 0 0 0 rgba(245,179,1,0); }
+  to { transform: rotate(14deg) scale(1.18); box-shadow: 0 0 0 5px rgba(245,179,1,.22); }
+}
+@keyframes kk-ready-halo {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(6,118,71,.5), 0 0 8px 1px rgba(6,118,71,.4); }
+  50% { box-shadow: 0 0 0 6px rgba(6,118,71,0), 0 0 14px 4px rgba(6,118,71,.6); }
+}
+@keyframes kk-ready-ring {
+  0% { transform: scale(1); opacity: .65; }
+  70%, 100% { transform: scale(2.8); opacity: 0; }
+}
+
+/* Garis aksen atas mengalir pelan (menggantikan garis statis secara visual) */
+.topbar { position: relative; }
+.topbar::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -3px; height: 3px;
+  background: linear-gradient(90deg, var(--accent), #1e90ff, var(--sunny), var(--accent));
+  background-size: 220% 100%; pointer-events: none;
+  animation: kk-accent-drift 8s linear infinite;
+}
+
+/* Logo: kotak kuning bernapas + kilau menyapu berkala */
+.brand-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand { position: relative; overflow: hidden; padding: 2px 8px 2px 0; }
+.brand::before { animation: kk-logo-pulse 4.8s ease-in-out infinite alternate; }
+.brand::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 45%;
+  background: linear-gradient(100deg, transparent, rgba(245,179,1,.38) 50%, transparent);
+  pointer-events: none; opacity: 0;
+  animation: kk-shine 7s ease-in-out infinite; animation-delay: -2.4s;
+}
+
+/* Badge "Siap": gradasi hijau mengalir + titik halo + kilau berkala */
+.ready-badge {
+  position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 7px;
+  padding: 4px 12px; border-radius: 999px; border: 1px solid #a9dfc2;
+  color: #045c37; font-size: 12.5px; font-weight: 800; white-space: nowrap;
+  background: linear-gradient(90deg, #e6f4ea, #c9efd9, #e6f4ea);
+  background-size: 220% 100%;
+  animation: kk-accent-drift 6s linear infinite;
+}
+.ready-badge::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 50%;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.75) 50%, transparent);
+  pointer-events: none; opacity: 0;
+  animation: kk-shine 5.5s ease-in-out infinite; animation-delay: -1.2s;
+}
+.ready-dot {
+  position: relative; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--ok); flex: 0 0 auto;
+  animation: kk-ready-halo 2.2s ease-in-out infinite;
+}
+.ready-dot::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  border: 2px solid rgba(6,118,71,.75); pointer-events: none;
+  animation: kk-ready-ring 2.2s ease-out infinite;
+}
+
+/* Hover kartu produk lebih terasa (desktop saja): terangkat + garis aksen atas
+   menyapu + harga bergeser tipis. Tanpa hover, kartu diam total. */
+.product-card { position: relative; overflow: hidden; }
+.product-card::after {
+  content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--sunny));
+  transform: scaleX(0); transform-origin: left; pointer-events: none;
+  transition: transform .28s var(--ease-out);
+}
+.product-price, .stock-chip { transition: transform .2s var(--ease-out), color .2s ease, background .2s ease; }
+@media (hover: hover) {
+  .product-card:hover {
+    transform: translateY(-4px) scale(1.012);
+    border-color: var(--accent);
+    box-shadow: 0 2px 4px rgb(0 105 217 / .10), 0 16px 32px rgb(0 105 217 / .20);
+  }
+  .product-card:hover::after { transform: scaleX(1); }
+  .product-card:hover .product-price { color: var(--accent-dark); transform: translateX(2px) scale(1.03); transform-origin: left center; }
+  .product-card:hover .stock-chip { background: var(--accent-soft); }
+}
+
+/* HP sempit: badge + nav tetap satu baris rapi, boleh membungkus bila perlu */
+@media (max-width: 600px) {
+  .topbar-inner { flex-wrap: wrap; gap: 6px 10px; }
+  .ready-badge { padding: 2px 9px; font-size: 11.5px; }
+  .topbar nav a { margin-left: 10px; font-size: 13.5px; }
+}
+
+/* Hormat preferensi gerak: ambient mati total */
+@media (prefers-reduced-motion: reduce) {
+  .topbar::after, .brand::before, .brand::after,
+  .ready-badge, .ready-badge::after, .ready-dot, .ready-dot::after {
+    animation: none !important;
+  }
+  .brand::after, .ready-badge::after { opacity: 0 !important; }
+  .product-card::after, .product-price, .stock-chip { transition: none !important; }
+}
